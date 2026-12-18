@@ -1,0 +1,5 @@
+'use strict';const fs=require('node:fs'),path=require('node:path'),crypto=require('node:crypto');
+const hash=data=>crypto.createHash('sha256').update(data).digest('hex');
+function createNew(absolutePath,content){const fd=fs.openSync(absolutePath,'wx',0o600);try{fs.writeFileSync(fd,content,'utf8')}finally{fs.closeSync(fd)}return hash(Buffer.from(content,'utf8'))}
+function sync(absolutePath,lastHash,content){if(!fs.existsSync(absolutePath))return {ok:false,reason:'所选文件已不存在'};const actual=hash(fs.readFileSync(absolutePath));if(actual!==lastHash)return {ok:false,reason:'所选文件已在外部修改，未覆盖'};const nextHash=hash(Buffer.from(content,'utf8'));if(nextHash===actual)return {ok:true,hash:actual};const tmp=path.join(path.dirname(absolutePath),'.lfd-'+crypto.randomUUID()+'.tmp');try{fs.writeFileSync(tmp,content,{encoding:'utf8',flag:'wx',mode:0o600});if(hash(fs.readFileSync(absolutePath))!==lastHash)return {ok:false,reason:'所选文件正在被外部修改，未覆盖'};fs.renameSync(tmp,absolutePath);return {ok:true,hash:nextHash}}finally{if(fs.existsSync(tmp))fs.rmSync(tmp,{force:true})}}
+module.exports={hash,createNew,sync};
